@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mystery teacher checker</title>
+<meta name="claude:search" content="A classroom practice page for the Mystery Teacher activity. Students type in each weighted-sum calculation, prediction, error, average error and nudge for every round, and press Check to see which answers are right before moving on. A round-by-round log shows the average error shrinking, like a training log for one neuron.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#14172b);--card:light-dark(#fffdf8,#1e2240);--ink:light-dark(#1b1f3b,#eef0fa);--soft:light-dark(#4a4858,#b9bdd6);--teal:light-dark(#0e5e6f,#5fc3d3);--tint:light-dark(#d8ebee,#1c3d47);--line:light-dark(#dcd4c4,#34395e);--hi:light-dark(#9a5f0e,#f0b45a);--ok:light-dark(#1f7a3d,#5ed38a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Fraunces',Georgia,serif;line-height:1.05;margin:0}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+main{max-width:1000px;margin:0 auto;padding:28px 18px 48px;display:grid;gap:22px}
+.card{background:var(--card);border-radius:18px;padding:22px;border:1px solid var(--line)}
+input,select,button{font:inherit;font-size:17px;min-height:44px;border-radius:10px}
+input,select{border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+input.ok{border-color:var(--ok)}input.bad{border-color:var(--bad);background:light-dark(#fdecea,#3a1f2a)}
+button{border:0;padding:8px 18px;font-weight:600;cursor:pointer;background:var(--teal);color:var(--card)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(30px,5vw,44px)}
+header p{margin:0;color:var(--soft)}
+.top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end}
+.top label{display:grid;gap:6px;font-weight:600}
+.top select{width:110px}
+.big{font-family:'Fraunces',Georgia,serif;font-size:28px}
+</style>
+<header>
+<h1>Mystery teacher checker</h1>
+<p>Type every number yourself. Then check.</p>
+</header>
+<section class="card top" aria-label="Setup">
+<label for="rate">Your learning rate<select id="rate"><option>1</option><option selected>3</option><option>10</option></select></label>
+<div><div style="font-weight:600">Round</div><div class="big" id="roundno">1</div></div>
+<div><div style="font-weight:600">Test weight this round</div><div class="big"><span id="wnow">45</span>%</div></div>
+</section>
+
+<style>
+.calcrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.calcrow .who{width:56px;font-weight:600}
+.calcrow input{width:84px;text-align:center}
+.calcrow .sm{width:72px}
+.calcrow .lab{color:var(--soft);font-size:14px}
+.step h2{font-size:22px;margin-bottom:4px}
+.step p.hint{margin:0 0 6px;color:var(--soft);font-size:15px}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:14px}
+.line input{width:92px;text-align:center}
+.msg{margin:12px 0 0;font-weight:600;min-height:1.5em}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+</style>
+<section class="card step" aria-label="Predict and check">
+<h2>1. Predict and find each error</h2>
+<p class="hint">Write the weights as decimals (45% is 0.45). Error = prediction − real final.</p>
+<div id="rows"></div>
+<div class="line"><span style="font-weight:600">Average error =</span><input id="avg" inputmode="decimal" aria-label="Average error"><span class="lab mono">(Ana + Ben + Cruz) ÷ 3</span></div>
+<div class="btns"><button id="check1" type="button">Check</button></div>
+<p class="msg" id="msg1" role="status"></p>
+</section>
+
+<section class="card step" aria-label="Nudge" style="background:var(--tint);border-color:transparent">
+<h2>2. Nudge the weight</h2>
+<p class="hint">Round the new weight to a whole percent.</p>
+<div class="line mono"><span>New test weight =</span>
+<input id="n_old" inputmode="decimal" aria-label="old test weight"><span>− (</span>
+<input id="n_rate" inputmode="decimal" aria-label="learning rate"><span>×</span>
+<input id="n_avg" inputmode="decimal" aria-label="average error"><span>) =</span>
+<input id="n_new" inputmode="decimal" aria-label="new test weight"><span>%</span></div>
+<div class="btns"><button id="check2" type="button" disabled>Check</button><button id="next" type="button" disabled>Next round</button><button id="reset" type="button" class="ghost">Start over</button></div>
+<p class="msg" id="msg2" role="status"></p>
+</section>
+
+<style>
+.log{display:grid;gap:8px}
+.logrow{display:grid;grid-template-columns:70px 60px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:15px}
+.bar{height:16px;border-radius:8px;background:var(--line);position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;background:var(--hi);border-radius:8px}
+.bar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.5}
+.note{color:var(--soft);font-size:13px;margin:0 0 12px}
+</style>
+<section class="card" aria-label="Round history">
+<h2 style="font-size:22px;margin-bottom:6px">Your rounds</h2>
+<p class="note">Bars show the average error: left of the line is too low, right is too high.</p>
+<div class="log" id="log"></div>
+</section>
+</main>
+
+<script>
+{
+const S=[{n:'Ana',t:90,h:60,f:81},{n:'Ben',t:85,h:70,f:83},{n:'Cruz',t:100,h:75,f:92}];
+const $=i=>document.getElementById(i);
+const num=s=>Number(String(s).trim().replace(/\u2212/g,'-').replace(/^\+/,''));
+const near=(v,x,tol)=>v!==''&&Number.isFinite(num(v))&&Math.abs(num(v)-x)<=tol;
+const fmt=x=>{const r=Math.round(x*100)/100;return (r<0?'\u2212':r>0?'+':'')+Math.abs(r)};
+let st={w:45,round:1,hist:[],locked:false};
+try{const s=JSON.parse(localStorage.getItem('mt-state2')||'null');if(s&&Number.isFinite(s.w))st=s}catch(e){}
+const save=()=>{try{localStorage.setItem('mt-state2',JSON.stringify(st))}catch(e){}};
+function exact(w){const a=w/100,b=(100-w)/100;const r=S.map(s=>{const p=a*s.t+b*s.h+3;return{p,e:p-s.f}});return{a,b,r,avg:r.reduce((x,y)=>x+y.e,0)/3}}
+function build(){
+  $('rows').innerHTML=S.map((s,i)=>`<div class="calcrow mono"><span class="who">${s.n}</span><span>(</span><input class="sm" id="a${i}" inputmode="decimal" aria-label="${s.n} test weight"><span>× ${s.t}) + (</span><input class="sm" id="b${i}" inputmode="decimal" aria-label="${s.n} homework weight"><span>× ${s.h}) + 3 =</span><input id="p${i}" inputmode="decimal" aria-label="${s.n} prediction"><span class="lab">real ${s.f}</span><span>error</span><input id="e${i}" inputmode="decimal" aria-label="${s.n} error"></div>`).join('');
+  $('roundno').textContent=st.round;$('wnow').textContent=st.w;$('rate').value=st.rate||$('rate').value;$('rate').disabled=st.hist.length>0;
+  ['avg','n_old','n_rate','n_avg','n_new'].forEach(i=>{$(i).value='';$(i).className=''});
+  $('msg1').textContent='';$('msg2').textContent='';$('check2').disabled=true;$('next').disabled=true;
+  drawLog();
+}
+function mark(id,good){$(id).className=good?'ok':'bad';return good}
+$('check1').addEventListener('click',()=>{
+  const x=exact(st.w);let bad=[];
+  S.forEach((s,i)=>{
+    const wa=mark('a'+i,near($('a'+i).value,x.a,0.001)),wb=mark('b'+i,near($('b'+i).value,x.b,0.001));
+    if(!wa||!wb)bad.push(`${s.n}’s weights`);
+    if(!mark('p'+i,near($('p'+i).value,x.r[i].p,0.051)))bad.push(`${s.n}’s prediction`);
+    if(!mark('e'+i,near($('e'+i).value,x.r[i].e,0.051)))bad.push(`${s.n}’s error`);
+  });
+  if(!mark('avg',near($('avg').value,x.avg,0.011)))bad.push('the average error');
+  const m=$('msg1');
+  if(bad.length){m.className='msg bad';m.textContent='Check '+bad.slice(0,3).join(', ')+(bad.length>3?' and more.':'.');$('check2').disabled=true}
+  else{m.className='msg ok';m.textContent=Math.abs(x.avg)<0.05?'All correct. The average error is 0: you found it!':'All correct. Now nudge the weight.';$('check2').disabled=false}
+});
+$('check2').addEventListener('click',()=>{
+  const x=exact(st.w),rate=num($('rate').value),nw=st.w-rate*x.avg;let bad=[];
+  if(!mark('n_old',near($('n_old').value,st.w,0.001)))bad.push('the old weight');
+  if(!mark('n_rate',near($('n_rate').value,rate,0.001)))bad.push('the learning rate');
+  if(!mark('n_avg',near($('n_avg').value,x.avg,0.011)))bad.push('the average error');
+  const v=$('n_new').value,ok=v!==''&&Number.isInteger(num(v))&&Math.abs(num(v)-nw)<=0.51;
+  if(!mark('n_new',ok))bad.push('the new weight (round it to a whole percent)');
+  const m=$('msg2');
+  if(bad.length){m.className='msg bad';m.textContent='Check '+bad.join(', ')+'.';$('next').disabled=true}
+  else{m.className='msg ok';m.textContent=`Right: ${st.w} − (${rate} × ${fmt(x.avg)}) = ${Math.round(nw*100)/100}, so ${num(v)}%.`;$('next').disabled=false}
+});
+$('next').addEventListener('click',()=>{
+  const x=exact(st.w);st.rate=$('rate').value;
+  st.hist.push({w:st.w,avg:x.avg});st.w=num($('n_new').value);st.round++;save();build();
+  document.querySelector('main').scrollIntoView({behavior:'smooth'});
+});
+$('reset').addEventListener('click',()=>{st={w:45,round:1,hist:[]};save();build()});
+function drawLog(){
+  const m=Math.max(5,...st.hist.map(h=>Math.abs(h.avg)));
+  $('log').innerHTML=st.hist.length?st.hist.map((h,i)=>{const p=Math.min(50,Math.abs(h.avg)/m*50),l=h.avg<0?50-p:50;
+    return `<div class="logrow"><span>Round ${i+1}</span><span class="mono">${h.w}%</span><div class="bar" role="img" aria-label="average error ${fmt(h.avg)}"><i style="left:${l}%;width:${p}%"></i></div><span class="mono">${fmt(h.avg)}</span></div>`}).join('')
+    :'<p class="note" style="margin:0">Finish a round to see it here.</p>';
+}
+build();
+}
+</script>
+</body>
+</html>
